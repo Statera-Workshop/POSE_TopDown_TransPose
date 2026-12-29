@@ -111,14 +111,14 @@ class WAtt(nn.Module):                          # local-window self attention + 
 
 
 class HRNet(Heat):                              # parallel 1/4, 1/8, 1/16 branches with repeated multi-scale fusion
-    def __init__(s, c=32, blk=Rb, R=3):
-        super().__init__(); cs = [c, 2 * c, 4 * c]; s.i = nn.Sequential(cbr(3, c, 3, 2), Rb(c, c, 2)); s.t = nn.ModuleList([cbr(c, 2 * c, 3, 2), cbr(2 * c, 4 * c, 3, 2)]); s.b = nn.ModuleList(nn.ModuleList(nn.Sequential(blk(k), blk(k)) for k in cs) for _ in range(R)); s.o = nn.Conv2d(c, J, 1)
+    def __init__(s, c=32, blk=Rb, R=3, bn=False):   # bn: BatchNorm after every fusion (HRFormer v2)
+        super().__init__(); cs = [c, 2 * c, 4 * c]; s.act = F.gelu if bn else F.relu; s.n = nn.ModuleList(nn.ModuleList(nn.BatchNorm2d(k) if bn else nn.Identity() for k in cs) for _ in range(R)); s.i = nn.Sequential(cbr(3, c, 3, 2), Rb(c, c, 2)); s.t = nn.ModuleList([cbr(c, 2 * c, 3, 2), cbr(2 * c, 4 * c, 3, 2)]); s.b = nn.ModuleList(nn.ModuleList(nn.Sequential(blk(k), blk(k)) for k in cs) for _ in range(R)); s.o = nn.Conv2d(c, J, 1)
         s.f = nn.ModuleList(nn.ModuleList(nn.ModuleList(nn.Identity() if i == j else (nn.Conv2d(cs[j], cs[i], 1) if j > i else nn.Sequential(*[cbr(cs[j + k], cs[j + k + 1], 3, 2) for k in range(i - j)])) for j in range(3)) for i in range(3)) for _ in range(R))
 
     def maps(s, x):
         a = s.i(x); b = s.t[0](a); X = [a, b, s.t[1](b)]
-        for r, f in zip(s.b, s.f):
-            X = [m(v) for m, v in zip(r, X)]; X = [F.relu(sum(F.interpolate(f[i][j](X[j]), scale_factor=2 ** (j - i)) if j > i else f[i][j](X[j]) for j in range(3))) for i in range(3)]
+        for r, f, n in zip(s.b, s.f, s.n):
+            X = [m(v) for m, v in zip(r, X)]; X = [s.act(n[i](sum(F.interpolate(f[i][j](X[j]), scale_factor=2 ** (j - i)) if j > i else f[i][j](X[j]) for j in range(3)))) for i in range(3)]
         return [s.o(X[0])]
 
 
@@ -238,7 +238,7 @@ class MHFormer(Lift):                           # three hypotheses: generation (
         h = [r(a) for r, a in zip(s.r, h)]; k = [h[i] + s.x[i](h[(i + 1) % 3], h[(i + 2) % 3], h[i], need_weights=False)[0] for i in range(3)]; return s.o(torch.cat(k, -1).mean(1)).view(-1, J, 3)
 
 
-M2 = {"simplebaseline": SimpleBaseline, "hourglass": Hourglass, "hrnet": HRNet, "cpn": CPN, "tokenpose": TokenPose, "transpose": TransPose, "hrformer": lambda: HRNet(32, WAtt), "simcc": SimCC}
+M2 = {"simplebaseline": SimpleBaseline, "hourglass": Hourglass, "hrnet": HRNet, "cpn": CPN, "tokenpose": TokenPose, "transpose": TransPose, "hrformer": lambda: HRNet(32, WAtt, bn=True), "simcc": SimCC}
 M3 = {"martinez": Martinez, "videopose3d": VideoPose3D, "poseformer": PoseFormer, "mhformer": MHFormer}
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("--model", required=True, choices=[*M2, *M3]); ap.add_argument("--name", required=True); ap.add_argument("--steps", type=int, default=8000); ap.add_argument("--bs", type=int, default=0); ap.add_argument("--minutes", type=float, default=20); ap.add_argument("--ntest", type=int, default=1024); a = ap.parse_args(); d3 = a.model in M3
