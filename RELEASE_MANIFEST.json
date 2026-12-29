@@ -1,0 +1,10 @@
+{
+  "assets": [
+    {
+      "file": "po_transpose_model.pth",
+      "run": "po_transpose",
+      "sha256": "2ba746380b3916703ae736f6255f6dc4a0f18dafe489b2ba8d7a5c090e1896d5",
+      "mb": 2.2
+    }
+  ]
+}
