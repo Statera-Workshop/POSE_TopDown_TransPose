@@ -238,7 +238,7 @@ class MHFormer(Lift):                           # three hypotheses: generation (
         h = [r(a) for r, a in zip(s.r, h)]; k = [h[i] + s.x[i](h[(i + 1) % 3], h[(i + 2) % 3], h[i], need_weights=False)[0] for i in range(3)]; return s.o(torch.cat(k, -1).mean(1)).view(-1, J, 3)
 
 
-M2 = {"simplebaseline": SimpleBaseline, "hourglass": Hourglass, "hrnet": HRNet, "cpn": CPN, "tokenpose": TokenPose, "transpose": TransPose, "hrformer": lambda: HRNet(32, WAtt, bn=True), "simcc": SimCC}
+M2 = {"simplebaseline": SimpleBaseline, "hourglass": Hourglass, "hrnet": lambda: HRNet(bn=True), "cpn": CPN, "tokenpose": TokenPose, "transpose": TransPose, "hrformer": lambda: HRNet(32, WAtt, bn=True), "simcc": SimCC}
 M3 = {"martinez": Martinez, "videopose3d": VideoPose3D, "poseformer": PoseFormer, "mhformer": MHFormer}
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("--model", required=True, choices=[*M2, *M3]); ap.add_argument("--name", required=True); ap.add_argument("--steps", type=int, default=8000); ap.add_argument("--bs", type=int, default=0); ap.add_argument("--minutes", type=float, default=20); ap.add_argument("--ntest", type=int, default=1024); a = ap.parse_args(); d3 = a.model in M3
